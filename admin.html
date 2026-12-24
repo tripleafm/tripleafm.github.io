@@ -183,6 +183,39 @@ form.ed{display:grid;gap:12px}
     </div>
   </header>
   <div class="wrap">
+    <style>
+    .cfg{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px;display:grid;gap:12px}
+    .cfg h3{font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .cfg h3 small{font-size:12px;color:var(--dim);font-weight:500}
+    .cfg .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+    .cfg input[type=url],.cfg textarea,.cfg select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#020b1f;color:#fff;font:inherit}
+    .cfg textarea{min-height:70px;resize:vertical}
+    .cfg .tg{display:flex;align-items:center;gap:10px;font-weight:600;color:#fff}
+    .cfg .tg input{width:22px;height:22px;accent-color:var(--bad)}
+    .cfg .pv{padding:10px 12px;border-radius:12px;color:#fff;font-weight:700;font-size:14px}
+    .cfg .pv.info{background:linear-gradient(90deg,#0d4fb8,#1e90ff)}.cfg .pv.warn{background:linear-gradient(90deg,#7a4a00,#e09a00)}.cfg .pv.alert{background:linear-gradient(90deg,#7a0010,#e0102c)}
+    .cfg .st{font-size:12.5px;color:var(--dim)}
+    .cfg .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:700px){.cfg .two{grid-template-columns:1fr}}
+    </style>
+    <div class="cfg" id="cfgBox">
+      <h3>📻 Mipangilio ya redio <small id="cfgUpd"></small></h3>
+      <p class="muted" id="cfgDemo" hidden>Sehemu hii inafanya kazi ukiingia kwa hali ya <b>Mtandaoni</b> tu.</p>
+      <div class="two">
+        <div style="display:grid;gap:8px">
+          <label>Anwani ya stream ya redio (ikiachwa tupu, app inatumia ya Radio Tadio)
+            <div class="row"><input type="url" id="cfgStream" placeholder="https://radiotadio.co.tz/triple-a-fm-stream"><button class="btn sm" type="button" id="cfgTest">▶ Jaribu</button></div></label>
+          <span class="st" id="cfgTestSt">Bonyeza "Jaribu" kusikiliza kama stream inafanya kazi kabla ya kuhifadhi.</span>
+        </div>
+        <div style="display:grid;gap:8px">
+          <label class="tg"><input type="checkbox" id="cfgOn"> Onyesha tangazo la dharura kwa wasikilizaji wote</label>
+          <div class="row" style="grid-template-columns:1fr"><select id="cfgType"><option value="warn">🟡 Taarifa muhimu</option><option value="alert">🔴 Dharura</option><option value="info">🔵 Habari</option></select></div>
+          <textarea id="cfgText" maxlength="300" placeholder="Mf. Matangazo yamesimama kwa muda kwa sababu ya hitilafu ya mitambo. Tutarudi hewani hivi punde."></textarea>
+          <div class="pv warn" id="cfgPv" hidden></div>
+        </div>
+      </div>
+      <div><button class="btn blue" type="button" id="cfgSave">💾 Hifadhi mipangilio</button> <span class="st">Inaonekana kwenye app ndani ya dakika 1.</span></div>
+    </div>
     <div class="kpis">
       <div class="kpi"><b id="kLive">0</b><span>Yanayoonekana sasa</span></div>
       <div class="kpi"><b id="kAll">0</b><span>Matangazo yote</span></div>
@@ -316,7 +349,9 @@ const server = {
   async login(){ await this.req("POST","/admin/login"); return true; },
   async list(){ return (await this.req("GET","/admin/ads")).ads; },
   async save(ad){ return (await this.req("POST","/admin/ads", ad)).id; },
-  async del(id){ await this.req("DELETE","/admin/ads/"+encodeURIComponent(id)); }
+  async del(id){ await this.req("DELETE","/admin/ads/"+encodeURIComponent(id)); },
+  async cfg(){ return this.req("GET","/admin/config"); },
+  async saveCfg(c){ return this.req("POST","/admin/config", c); }
 };
 const B = () => mode==="demo" ? demo : server;
 
@@ -343,7 +378,30 @@ if(mode==="api" && api && ss.get("aaa_pass")){ $("pass").value=ss.get("aaa_pass"
 let ads=[], filter="all", editId=null, pendingImg="", removeImg=false, curImg="", color=COLORS[0];
 function status(a){ const n=tzNow(); if(!a.active) return ["off","Limezimwa","p-off"]; if(a.start && nS(a.start)>n) return ["wait","Linaanza "+fmtDT(a.start),"p-wait"];
   if(a.end && nE(a.end)<n) return ["end","Liliisha "+fmtDT(a.end),"p-end"]; return ["live","Linaendelea","p-ok"]; }
+/* ---------- MIPANGILIO YA REDIO ---------- */
+const cfgAudio = new Audio();
+function cfgPreview(){ const on=$("cfgOn").checked, tx=$("cfgText").value.trim(); const pv=$("cfgPv");
+  pv.hidden=!(on&&tx); pv.className="pv "+$("cfgType").value; pv.textContent=tx; }
+["cfgOn","cfgType","cfgText"].forEach(id=>$(id).addEventListener("input",cfgPreview));
+async function loadCfg(){
+  const demoM = mode==="demo"; $("cfgDemo").hidden=!demoM; ["cfgStream","cfgTest","cfgOn","cfgType","cfgText","cfgSave"].forEach(id=>$(id).disabled=demoM);
+  if(demoM) return;
+  try{ const c=await server.cfg(); $("cfgStream").value=c.stream||""; $("cfgOn").checked=!!(c.notice&&c.notice.on); $("cfgType").value=(c.notice&&c.notice.type)||"warn";
+    $("cfgText").value=(c.notice&&c.notice.text)||""; $("cfgUpd").textContent=c.updated?"· imebadilishwa "+new Date(c.updated).toLocaleString("sw-TZ"):""; cfgPreview();
+  }catch(e){ $("cfgUpd").textContent="· "+e.message; }
+}
+$("cfgTest").onclick=()=>{ const u=$("cfgStream").value.trim()||"https://radiotadio.co.tz/triple-a-fm-stream";
+  if(!cfgAudio.paused){ cfgAudio.pause(); cfgAudio.removeAttribute("src"); $("cfgTest").textContent="▶ Jaribu"; $("cfgTestSt").textContent="Jaribio limesimamishwa."; return; }
+  $("cfgTestSt").textContent="Inaunganisha…"; cfgAudio.src=u+(u.includes("?")?"&":"?")+"t="+Date.now();
+  cfgAudio.play().then(()=>{ $("cfgTest").textContent="■ Simamisha"; $("cfgTestSt").textContent="✅ Stream inafanya kazi – unasikia sauti?"; })
+    .catch(()=>{ $("cfgTestSt").textContent="❌ Stream haipatikani kwa sasa (anwani si sahihi au kituo kiko nje ya hewa)."; }); };
+cfgAudio.onerror=()=>{ if(cfgAudio.getAttribute("src")){ $("cfgTestSt").textContent="❌ Stream haipatikani kwa sasa (anwani si sahihi au kituo kiko nje ya hewa)."; $("cfgTest").textContent="▶ Jaribu"; } };
+$("cfgSave").onclick=async()=>{
+  const c={ stream:$("cfgStream").value.trim(), notice:{ on:$("cfgOn").checked, type:$("cfgType").value, text:$("cfgText").value.trim() } };
+  try{ await server.saveCfg(c); toast("Mipangilio imehifadhiwa ✔"); loadCfg(); }catch(e){ toast(e.message,true); } };
+
 async function load(){
+  loadCfg();
   try { ads = await B().list(); } catch(e){ toast(e.message,true); ads=[]; }
   ads.sort((a,b)=>(a.sort||0)-(b.sort||0)); render();
 }
