@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "tz.co.triplea.fm",
+    "sha256_cert_fingerprints": ["23:E7:12:CF:F7:4F:EA:8B:F3:45:57:61:E5:6A:FC:96:1A:4D:E1:34:0C:25:68:87:97:C0:EE:41:C1:00:02:F5"]
+  }
+}]
